@@ -14,9 +14,16 @@ export function Scenario({ meta }) {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    if (meta?.stations?.length && !station) setStation(meta.stations[0].station_name);
     if (meta?.crops?.length && !crop) setCrop(meta.crops[0]);
   }, [meta]);
+
+  const stations = meta?.by_crop?.[crop]?.stations || [];
+  useEffect(() => {
+    if (!stations.length) { setStation(''); return; }
+    if (!stations.some((s) => s.station_name === station)) {
+      setStation(stations[0].station_name);
+    }
+  }, [crop, meta]);
 
   const RANGES = {
     planting_doy: { label: 'Planting day of year', from: 60, to: 330, step: 15 },
@@ -54,9 +61,16 @@ export function Scenario({ meta }) {
         <div className="card">
           <h2>Scenario</h2>
 
+          <label>Crop</label>
+          <select value={crop} onChange={(e) => setCrop(e.target.value)}>
+            {(meta?.crops || []).map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+
           <label>Location</label>
           <select value={station} onChange={(e) => setStation(e.target.value)}>
-            {(meta?.stations || []).map((s) => (
+            {stations.map((s) => (
               <option key={s.station_name} value={s.station_name}>
                 {s.station_name}
               </option>
@@ -131,46 +145,66 @@ export function History() {
   if (error) return <div className="card"><p className="note bad">{error}</p></div>;
   if (!data) return <div className="card"><p className="muted">Loading…</p></div>;
 
-  const zones = (data.by_zone || []).map((z) => ({
+  // /history returns one block per served crop: { cassava: {...}, maize: {...} }.
+  const crops = Object.keys(data);
+  if (!crops.length) {
+    return <div className="card"><p className="muted">No history available.</p></div>;
+  }
+
+  return (
+    <>
+      {crops.map((c) => <CropHistory key={c} crop={c} d={data[c] || {}} />)}
+    </>
+  );
+}
+
+function CropHistory({ crop, d }) {
+  const zones = (d.by_zone || []).map((z) => ({
     ...z, zone: z.zone.replace(/_/g, ' '),
   }));
 
   return (
     <>
       <div className="card">
-        <h2>Mean yield by agro-ecological zone</h2>
-        <ResponsiveContainer width="100%" height={260}>
-          <BarChart data={zones} margin={{ top: 8, right: 12, bottom: 28, left: 4 }}>
-            <CartesianGrid stroke="#e6e2da" />
-            <XAxis dataKey="zone" tick={{ fontSize: 11 }} interval={0} />
-            <YAxis tick={{ fontSize: 12 }} width={54} />
-            <Tooltip />
-            <Bar dataKey="mean" fill="#7d8f7d" name="Mean t/ha" />
-          </BarChart>
-        </ResponsiveContainer>
-        <table>
-          <thead>
-            <tr><th>Zone</th><th className="num">Plots</th>
-                <th className="num">Mean t/ha</th><th className="num">SD</th></tr>
-          </thead>
-          <tbody>
-            {zones.map((z) => (
-              <tr key={z.zone}>
-                <td>{z.zone}</td>
-                <td className="num">{z.n.toLocaleString()}</td>
-                <td className="num">{z.mean}</td>
-                <td className="num">{z.sd}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <h2>{crop} — mean yield by agro-ecological zone</h2>
+        {zones.length === 0 ? (
+          <p className="muted">No zone breakdown for this crop.</p>
+        ) : (
+          <>
+            <ResponsiveContainer width="100%" height={260}>
+              <BarChart data={zones} margin={{ top: 8, right: 12, bottom: 28, left: 4 }}>
+                <CartesianGrid stroke="#e6e2da" />
+                <XAxis dataKey="zone" tick={{ fontSize: 11 }} interval={0} />
+                <YAxis tick={{ fontSize: 12 }} width={54} />
+                <Tooltip />
+                <Bar dataKey="mean" fill="#7d8f7d" name="Mean t/ha" />
+              </BarChart>
+            </ResponsiveContainer>
+            <table>
+              <thead>
+                <tr><th>Zone</th><th className="num">Plots</th>
+                    <th className="num">Mean t/ha</th><th className="num">SD</th></tr>
+              </thead>
+              <tbody>
+                {zones.map((z) => (
+                  <tr key={z.zone}>
+                    <td>{z.zone}</td>
+                    <td className="num">{z.n.toLocaleString()}</td>
+                    <td className="num">{z.mean}</td>
+                    <td className="num">{z.sd}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        )}
       </div>
 
-      {data.by_year?.length > 0 && (
+      {d.by_year?.length > 0 && (
         <div className="card">
-          <h2>Mean yield by season</h2>
+          <h2>{crop} — mean yield by season</h2>
           <ResponsiveContainer width="100%" height={220}>
-            <LineChart data={data.by_year} margin={{ top: 8, right: 12, bottom: 22, left: 4 }}>
+            <LineChart data={d.by_year} margin={{ top: 8, right: 12, bottom: 22, left: 4 }}>
               <CartesianGrid stroke="#e6e2da" />
               <XAxis dataKey="year" tick={{ fontSize: 12 }} />
               <YAxis tick={{ fontSize: 12 }} width={54} />

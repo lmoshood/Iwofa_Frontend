@@ -13,9 +13,19 @@ export default function Forecast({ meta }) {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    if (meta?.stations?.length && !station) setStation(meta.stations[0].station_name);
     if (meta?.crops?.length && !crop) setCrop(meta.crops[0]);
   }, [meta]);
+
+  // Each crop has its own model and therefore its own set of locations.
+  // Reset the station whenever the crop changes, or a maize request would
+  // carry a cassava station the maize model has never seen.
+  const stations = meta?.by_crop?.[crop]?.stations || [];
+  useEffect(() => {
+    if (!stations.length) { setStation(''); return; }
+    if (!stations.some((s) => s.station_name === station)) {
+      setStation(stations[0].station_name);
+    }
+  }, [crop, meta]);
 
   const set = (k) => (e) => {
     const v = e.target.value;
@@ -48,23 +58,13 @@ export default function Forecast({ meta }) {
     : keys.some((k) => TIER2.includes(k))
     ? 2
     : 1;
-  const half = meta?.tier_quantiles?.[String(tier)];
+  const half = meta?.by_crop?.[crop]?.tier_quantiles?.[String(tier)];
 
   return (
     <div className="grid">
       <div>
         <div className="card">
           <h2>Your field</h2>
-
-          <label>Location</label>
-          <select value={station} onChange={(e) => setStation(e.target.value)}>
-            {(meta?.stations || []).map((s) => (
-              <option key={s.station_name} value={s.station_name}>
-                {s.station_name}
-                {s.aez ? ` · ${String(s.aez).replace(/_/g, ' ')}` : ''}
-              </option>
-            ))}
-          </select>
 
           <label>Crop</label>
           <select value={crop} onChange={(e) => setCrop(e.target.value)}>
@@ -74,6 +74,16 @@ export default function Forecast({ meta }) {
             {(meta?.crops_unavailable || []).map((u) => (
               <option key={u.crop} value={u.crop} disabled>
                 {u.crop} — not available
+              </option>
+            ))}
+          </select>
+
+          <label>Location ({stations.length} available for this crop)</label>
+          <select value={station} onChange={(e) => setStation(e.target.value)}>
+            {stations.map((s) => (
+              <option key={s.station_name} value={s.station_name}>
+                {s.station_name}
+                {s.aez ? ` · ${String(s.aez).replace(/_/g, ' ')}` : ''}
               </option>
             ))}
           </select>
