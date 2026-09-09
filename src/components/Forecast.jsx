@@ -169,14 +169,26 @@ function Result({ r }) {
   const hi = Math.max(r.upper * 1.1, 40);
   const px = (v) => ((v / hi) * 100).toFixed(1);
   const w = r.weights;
+  const I = r.interpretation;
 
   return (
     <>
       {r.warning && <p className="note bad">{r.warning}</p>}
 
-      <p className="muted" style={{ textAlign: 'center', margin: 0 }}>
-        IWOFA combined prediction
-      </p>
+      {/* Plain language first. The interval, not the point estimate, is the
+          message: a wide band means the model cannot tell this field apart
+          from any other nearby, and the wording must say so. */}
+      {I && (
+        <div className={`plain plain-${I.band}`}>
+          <p className="plain-lead">{I.headline}</p>
+          {I.range && <p>{I.range}</p>}
+          {I.comparison && <p>{I.comparison}</p>}
+          {I.confidence && <p className="plain-soft">{I.confidence}</p>}
+          {I.standout && <p className="plain-flag">{I.standout}</p>}
+          {I.next_step && <p className="plain-next">{I.next_step}</p>}
+        </div>
+      )}
+
       <div className="result">
         <div className="big">
           {r.yield_t_ha} <span className="unit">t/ha</span>
@@ -195,36 +207,44 @@ function Result({ r }) {
         Interval half-width at this tier: ±{r.half_width} t/ha.
       </p>
 
-      {r.drivers?.length > 0 && (
-        <>
-          <table>
-            <thead>
-              <tr>
-                <th>Factor you supplied</th>
-                <th className="num">Your value</th>
-                <th className="num">Typical here</th>
-              </tr>
-            </thead>
-            <tbody>
-              {r.drivers.map((d) => (
-                <tr key={d.feature}>
-                  <td>{d.feature.replace(/_/g, ' ')}</td>
-                  <td className="num">{d.value}</td>
-                  <td className="num">{d.typical}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="note">
-            These are the inputs furthest from what is typical at this
-            location. They show what makes your field unusual. They are not
-            SHAP attributions and do not decompose the prediction.
-          </p>
-        </>
+      {I?.cautions?.length > 0 && (
+        <div className="cautions">
+          <strong>Before you act on this</strong>
+          <ul>{I.cautions.map((c, i) => <li key={i}>{c}</li>)}</ul>
+        </div>
       )}
 
       <details>
-        <summary>How the models were combined</summary>
+        <summary>Technical detail</summary>
+
+        {r.drivers?.length > 0 && (
+          <>
+            <table>
+              <thead>
+                <tr>
+                  <th>Factor you supplied</th>
+                  <th className="num">Your value</th>
+                  <th className="num">Typical here</th>
+                </tr>
+              </thead>
+              <tbody>
+                {r.drivers.map((d) => (
+                  <tr key={d.feature}>
+                    <td>{d.feature.replace(/_/g, ' ')}</td>
+                    <td className="num">{d.value}</td>
+                    <td className="num">{d.typical}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="note">
+              These are the inputs furthest from what is typical at this
+              location. They show what makes your field unusual. They are not
+              SHAP attributions and do not decompose the prediction.
+            </p>
+          </>
+        )}
+
         <div className="wbar">
           <span style={{ width: `${w.RF * 100}%`, background: '#b9c4b9' }} />
           <span style={{ width: `${w.XGBoost * 100}%`, background: '#7d8f7d' }} />
